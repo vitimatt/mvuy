@@ -1,0 +1,316 @@
+/* Place ttcontrast.woff2 in public/fonts/ */
+
+@font-face {
+  font-family: 'TT Contrast';
+  src: url('/fonts/ttcontrast.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --bg: #ffffff;
+  --fg: #000000;
+  --border: #d4d4d8;
+  --hex-gap: 30px;
+  --hex-width: 480px;
+  --hex-num-gap: 10px;
+  --hex-grid-width: 1440px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 22px;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  hyphenate-limit-chars: 6 3 3;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--bg);
+  color: #000;
+  font-family: 'TT Contrast', system-ui, sans-serif;
+  font-size: 22px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 110%;
+  letter-spacing: 0.22px;
+  leading-trim: both;
+  text-edge: cap;
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+body {
+  -webkit-hyphens: auto;
+  hyphens: auto;
+}
+
+/* Home / hex experience: hide system cursor (paired with JS reinforcement in HexParagraphs). */
+html.hex-hide-cursor,
+html.hex-hide-cursor *,
+html.hex-hide-cursor *::before,
+html.hex-hide-cursor *::after,
+body.hex-hide-cursor,
+body.hex-hide-cursor *,
+body.hex-hide-cursor *::before,
+body.hex-hide-cursor *::after {
+  cursor: none !important;
+}
+
+a {
+  color: var(--fg);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+a:hover {
+  opacity: 0.75;
+}
+
+main {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+}
+
+/* Full-viewport layer: paragraph “4” tracks pointer offset from viewport center */
+.hex-viewport {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  cursor: none;
+}
+
+.hex-transform {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  cursor: none;
+  z-index: 0;
+}
+
+/* Full white intro + MVUY (removed after sequence; see HexParagraphs). */
+.hex-load-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.hex-brand-fixed-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 3em;
+  hyphens: none;
+  -webkit-hyphens: none;
+}
+
+.hex-brand-row--split {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  width: min(94vw, 28rem);
+  min-width: min(20rem, 90vw);
+}
+
+.hex-brand-row--split .hex-brand-line {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.hex-brand-line {
+  display: block;
+  width: 100%;
+  text-align: center;
+  font-family: 'TT Contrast', system-ui, sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 110%;
+  letter-spacing: 0.22px;
+  color: #000;
+  transition: none;
+}
+
+.hex-brand-line--off {
+  opacity: 0;
+}
+
+.hex-brand-line--on {
+  opacity: 1;
+}
+
+.hex-paragraph-num--hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* Hexagon: rows 1 / 2–3 / 4 / 5–6 / 7 */
+.hexagon-layout {
+  display: grid;
+  width: 100%;
+  min-width: var(--hex-grid-width);
+  margin-left: auto;
+  margin-right: auto;
+  grid-template-columns: minmax(480px, 1fr) 480px minmax(480px, 1fr);
+  grid-template-rows: repeat(5, auto);
+  row-gap: var(--hex-gap);
+  column-gap: 0;
+  padding-top: var(--hex-gap);
+  padding-bottom: var(--hex-gap);
+}
+
+.hex-cell {
+  width: var(--hex-width);
+}
+
+.hex-cell--1 {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: center;
+}
+
+.hex-cell--2 {
+  grid-column: 1;
+  grid-row: 2;
+  justify-self: end;
+}
+
+.hex-cell--3 {
+  grid-column: 3;
+  grid-row: 2;
+  justify-self: start;
+}
+
+.hex-cell--4 {
+  grid-column: 2;
+  grid-row: 3;
+  justify-self: center;
+}
+
+.hex-cell--5 {
+  grid-column: 1;
+  grid-row: 4;
+  justify-self: end;
+}
+
+.hex-cell--6 {
+  grid-column: 3;
+  grid-row: 4;
+  justify-self: start;
+}
+
+.hex-cell--7 {
+  grid-column: 2;
+  grid-row: 5;
+  justify-self: center;
+}
+
+.hex-paragraph-num {
+  display: block;
+  text-align: center;
+  margin-bottom: var(--hex-num-gap);
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 110%;
+  letter-spacing: 0.22px;
+  color: #000;
+}
+
+.hex-paragraph-block {
+  width: var(--hex-width);
+  margin: 0 auto;
+}
+
+.hex-char {
+  display: inline;
+}
+
+.hex-char--on {
+  opacity: 1;
+}
+
+.hex-char--off {
+  opacity: 0;
+}
+
+.hex-paragraph-text {
+  margin: 0 0 0.5rem;
+  width: 100%;
+  max-width: var(--hex-width);
+  text-align: left;
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 110%;
+  letter-spacing: 0.22px;
+  color: #000;
+  overflow-wrap: break-word;
+}
+
+.hex-paragraph-text:last-child {
+  margin-bottom: 0;
+}
+
+.hex-paragraph-text--empty {
+  min-height: 1em;
+}
+
+@media (max-width: 1040px) {
+  .hex-viewport {
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+
+  .hexagon-layout {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+    justify-items: center;
+  }
+
+  .hex-cell {
+    width: min(var(--hex-width), 100%);
+  }
+
+  .hex-paragraph-block {
+    width: min(var(--hex-width), 100%);
+  }
+
+  .hex-cell--1,
+  .hex-cell--2,
+  .hex-cell--3,
+  .hex-cell--4,
+  .hex-cell--5,
+  .hex-cell--6,
+  .hex-cell--7 {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: center;
+  }
+}
