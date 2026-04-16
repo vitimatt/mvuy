@@ -8,32 +8,31 @@
   font-display: swap;
 }
 
-/* Enables smooth --bg / --fg transitions for SleepMode (see components/SleepMode.tsx) */
+/* Animated page background: --bg oscillates between two reds (see @keyframes bg-cycle) */
 @property --bg {
   syntax: '<color>';
   inherits: true;
-  initial-value: #000000;
-}
-
-@property --fg {
-  syntax: '<color>';
-  inherits: true;
-  initial-value: #ffffff;
+  initial-value: #270000;
 }
 
 :root {
-  --bg: #000000;
-  --fg: #ffffff;
+  --bg: #270000;
   --border: #3a3a3a;
-  /* MVUY + block copy — keep in sync */
-  --home-mvuy-font-size: 15px;
-  --home-mvuy-letter-spacing: 0.15px;
+  /* MVUY + block copy — keep in sync (base was 15px / 0.15px, +10%) */
+  --home-mvuy-font-size: 16.5px;
+  --home-mvuy-letter-spacing: 0.165px;
   --home-column-max: 36rem;
 }
 
-html.sleep-mode {
-  --bg: #982626;
-  --fg: #ffffff;
+@keyframes bg-cycle {
+  0%,
+  100% {
+    --bg: #270000;
+  }
+
+  50% {
+    --bg: #972828;
+  }
 }
 
 * {
@@ -45,6 +44,15 @@ html {
   -webkit-hyphens: auto;
   hyphens: auto;
   overscroll-behavior-y: none;
+  /* Full loop 60s → 30s gradual per direction (not a hold + short transition) */
+  animation: bg-cycle 60s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    animation: none;
+    --bg: #270000;
+  }
 }
 
 html,
@@ -59,11 +67,11 @@ body {
   leading-trim: both;
   text-edge: cap;
   font-family: DiplomatSTTrial, system-ui, sans-serif;
-  font-size: 15px;
+  font-size: var(--home-mvuy-font-size);
   font-style: normal;
   font-weight: 400;
   line-height: 130%;
-  letter-spacing: 0.15px;
+  letter-spacing: var(--home-mvuy-letter-spacing);
   -moz-osx-font-smoothing: grayscale;
   -webkit-font-smoothing: antialiased;
   overscroll-behavior-y: none;
@@ -103,26 +111,14 @@ main.home {
   pointer-events: none;
 }
 
-/* Square→line bridge: no transform on this wrapper so child position:fixed uses viewport coords */
-.mvuy-letters__fixed-layer {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  pointer-events: none;
-}
-
-.mvuy-letters-measure {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  visibility: hidden;
-  z-index: -1;
-}
-
 .mvuy-letters__stage-wrap {
   position: relative;
+}
+
+.mvuy-letters__letter-shell {
+  display: block;
+  flex-shrink: 0;
+  line-height: 0;
 }
 
 .mvuy-letters__letter {
@@ -131,101 +127,7 @@ main.home {
   max-width: none;
 }
 
-/* Large square: staggered reveal — start blurred, 1s each letter */
-.mvuy-letters--large-square .mvuy-letters__letter {
-  position: absolute;
-  height: 20%;
-  filter: blur(50px);
-  opacity: 0;
-}
-
-.mvuy-letters--large-square.mvuy-letters--stagger-active .mvuy-letters__letter {
-  filter: blur(0);
-  opacity: 1;
-  transition:
-    filter 1s ease-out,
-    opacity 1s ease-out;
-}
-
-.mvuy-letters--large-square.mvuy-letters--stagger-active
-  .mvuy-letters__letter:nth-child(1) {
-  transition-delay: 0s;
-}
-
-.mvuy-letters--large-square.mvuy-letters--stagger-active
-  .mvuy-letters__letter:nth-child(2) {
-  transition-delay: 1s;
-}
-
-.mvuy-letters--large-square.mvuy-letters--stagger-active
-  .mvuy-letters__letter:nth-child(3) {
-  transition-delay: 2s;
-}
-
-.mvuy-letters--large-square.mvuy-letters--stagger-active
-  .mvuy-letters__letter:nth-child(4) {
-  transition-delay: 3s;
-}
-
-/* Large / small square: shrink runs only after stagger (mode switch at STAGGER_END_MS), not in parallel */
-.mvuy-letters--large-square .mvuy-letters__stage {
-  position: relative;
-  width: min(95vh, 95vw);
-  height: min(95vh, 95vw);
-  transition:
-    width 1.2s cubic-bezier(0.7, 0, 0.35, 1),
-    height 1.2s cubic-bezier(0.7, 0, 0.35, 1);
-}
-
-.mvuy-letters--square .mvuy-letters__stage {
-  position: relative;
-  width: 100px;
-  height: 100px;
-  transition:
-    width 1.2s cubic-bezier(0.7, 0, 0.35, 1),
-    height 1.2s cubic-bezier(0.7, 0, 0.35, 1);
-}
-
-.mvuy-letters--square .mvuy-letters__letter,
-.mvuy-letters--large-square .mvuy-letters__letter {
-  position: absolute;
-}
-
-.mvuy-letters--square .mvuy-letters__letter {
-  height: 20px;
-  filter: blur(0);
-  opacity: 1;
-  transition:
-    height 1.2s cubic-bezier(0.7, 0, 0.35, 1),
-    filter 1s ease-out,
-    opacity 1s ease-out;
-}
-
-.mvuy-letters--square .mvuy-letters__letter--tl,
-.mvuy-letters--large-square .mvuy-letters__letter--tl {
-  top: 0;
-  left: 0;
-}
-
-.mvuy-letters--square .mvuy-letters__letter--tr,
-.mvuy-letters--large-square .mvuy-letters__letter--tr {
-  top: 0;
-  right: 0;
-}
-
-.mvuy-letters--square .mvuy-letters__letter--bl,
-.mvuy-letters--large-square .mvuy-letters__letter--bl {
-  bottom: 0;
-  left: 0;
-}
-
-.mvuy-letters--square .mvuy-letters__letter--br,
-.mvuy-letters--large-square .mvuy-letters__letter--br {
-  bottom: 0;
-  right: 0;
-}
-
-/* Line state: M V U Y centered, 20vw between letters */
+/* Line layout: MVUY centered, 20vw gap; staggered un-blur intro */
 .mvuy-letters--line .mvuy-letters__stage {
   display: flex;
   flex-direction: row;
@@ -234,49 +136,84 @@ main.home {
   gap: 20vw;
 }
 
+.mvuy-letters--line:not(.mvuy-letters--intro-active) .mvuy-letters__letter {
+  opacity: 0;
+  filter: blur(15px);
+}
+
+@keyframes mvuy-letter-intro {
+  from {
+    opacity: 0;
+    filter: blur(15px);
+  }
+
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+.mvuy-letters--line.mvuy-letters--intro-active
+  .mvuy-letters__letter-shell:nth-child(1)
+  .mvuy-letters__letter {
+  animation: mvuy-letter-intro 1s ease-out 0s both;
+}
+
+.mvuy-letters--line.mvuy-letters--intro-active
+  .mvuy-letters__letter-shell:nth-child(2)
+  .mvuy-letters__letter {
+  animation: mvuy-letter-intro 1s ease-out 1s both;
+}
+
+.mvuy-letters--line.mvuy-letters--intro-active
+  .mvuy-letters__letter-shell:nth-child(3)
+  .mvuy-letters__letter {
+  animation: mvuy-letter-intro 1s ease-out 2s both;
+}
+
+.mvuy-letters--line.mvuy-letters--intro-active
+  .mvuy-letters__letter-shell:nth-child(4)
+  .mvuy-letters__letter {
+  animation: mvuy-letter-intro 1s ease-out 3s both;
+}
+
 .mvuy-letters--line .mvuy-letters__letter {
   position: relative;
-  flex-shrink: 0;
-  height: 20px;
-  filter: blur(0);
-  opacity: 1;
+  height: 25px;
 }
 
-.mvuy-letters__letter--fixed {
-  height: 20px;
-}
-
-/* Paragraph hover blur: animate in/out after intro */
-html[data-home-loading-complete='true'] .mvuy-letters__letter {
-  transition: filter 0.5s ease-out;
-}
-
-/* Hover: only after intro loading completes */
-html[data-home-loading-complete='true']
-  main.home:has(.home-snap-paragraph:hover)
-  .mvuy-letters__letter {
-  filter: blur(8px);
-}
+/* Logo blur after load is driven inline (inverse of section scroll blur; see HomeSnapSections). */
 
 @media (prefers-reduced-motion: reduce) {
   .mvuy-letters__letter {
     transition: none !important;
   }
 
-  html[data-home-loading-complete='true']
-    main.home:has(.home-snap-paragraph:hover)
-    .mvuy-letters__letter {
-    filter: none;
+  .mvuy-letters--line.mvuy-letters--intro-active .mvuy-letters__letter {
+    animation: none !important;
+    opacity: 1 !important;
+    filter: none !important;
+  }
+
+  .mvuy-letters__letter-shell {
+    filter: none !important;
+    transition: none !important;
+  }
+
+  .home-snap-paragraph--first-reveal {
+    opacity: 1 !important;
+    filter: none !important;
+    transition: none !important;
   }
 }
 
-/* First paragraph: revealed during square→line (2s), starts hidden */
+/* First paragraph: fade + unblur in sync with MVUY intro (1s) */
 .home-snap-paragraph--first-reveal {
   opacity: 0;
-  filter: blur(200px);
+  filter: blur(15px);
   transition:
-    opacity 2s cubic-bezier(0.7, 0, 0.35, 1),
-    filter 2s cubic-bezier(0.7, 0, 0.35, 1);
+    opacity 1s ease-out,
+    filter 1s ease-out;
 }
 
 .home-snap-paragraph--first-reveal.home-snap-paragraph--first-reveal-visible {
@@ -312,6 +249,7 @@ html[data-home-loading-complete='true']
 .home-snap-section__inner {
   width: 100%;
   max-width: var(--home-column-max);
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -327,14 +265,16 @@ html[data-home-loading-complete='true']
   hyphens: none;
   -webkit-hyphens: none;
   font-family: DiplomatSTTrial, system-ui, sans-serif;
-  font-size: 15px;
+  font-size: var(--home-mvuy-font-size);
   font-weight: 400;
   font-style: normal;
   line-height: 130%;
-  letter-spacing: 0.15px;
+  letter-spacing: var(--home-mvuy-letter-spacing);
   leading-trim: both;
   text-edge: cap;
   color: #fff;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
 }
 
 .home-snap-paragraph {
@@ -345,47 +285,56 @@ html[data-home-loading-complete='true']
   hyphens: auto;
   -webkit-hyphens: auto;
   font-family: DiplomatSTTrial, system-ui, sans-serif;
-  font-size: 15px;
+  font-size: var(--home-mvuy-font-size);
   font-weight: 400;
   font-style: normal;
   line-height: 130%;
-  letter-spacing: 0.15px;
+  letter-spacing: var(--home-mvuy-letter-spacing);
   leading-trim: both;
   text-edge: cap;
   color: #fff;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
 }
 
+/* Break out of text column so the image can use up to 90vw × 90vh */
 .home-snap-figure {
   margin: 0;
   padding: 0;
-  width: 100%;
+  width: 90vw;
+  max-width: 90vw;
+  min-width: 0;
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
+  box-sizing: border-box;
 }
 
 .home-snap-image-wrap {
   position: relative;
   width: 100%;
   max-width: 100%;
+  min-width: 0;
   line-height: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
 }
 
-.home-snap-image-wrap > span {
-  display: block !important;
-  width: 100% !important;
-  max-width: 100%;
-}
-
-.home-snap-image {
+/* Next/Image renders <img> directly (no wrapper span in App Router) */
+.home-snap-image-wrap .home-snap-image {
   display: block;
+  width: auto !important;
+  height: auto !important;
   max-width: 100%;
-  width: auto;
-  height: auto;
-  max-height: 72vh;
+  max-height: 90vh;
   margin: 0 auto;
   object-fit: contain;
+  box-sizing: border-box;
 }
 
 @media (prefers-reduced-motion: reduce) {

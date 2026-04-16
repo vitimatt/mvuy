@@ -1,69 +1,45 @@
-/* eslint-disable @next/next/no-img-element -- local SVGs, animated blur/position */
+/* eslint-disable @next/next/no-img-element -- local SVGs, animated blur/opacity */
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+
+import { useHomeLoading } from '@/contexts/HomeLoadingContext';
 
 const LETTERS = ['M', 'V', 'U', 'Y'] as const;
-const BEZIER = 'cubic-bezier(0.7, 0, 0.35, 1)';
-/** Last stagger letter finishes at 4s; then large→small square runs (see CSS 1.2s) */
-const STAGGER_END_MS = 4000;
-const SHRINK_MS = 1200;
-/** After small square settles, pause before square→line */
-const WAIT_BEFORE_LINE_MS = 200;
-const LINE_STEP_MS = 1000;
-const LINE_H_MS = STAGGER_END_MS + SHRINK_MS + WAIT_BEFORE_LINE_MS;
-const LINE_V_MS = LINE_H_MS + LINE_STEP_MS;
-const DONE_MS = LINE_V_MS + LINE_STEP_MS;
 
-type LayoutMode = 'large-square' | 'square' | 'line';
+/** Per-letter intro (must match CSS animation duration) */
+const LETTER_INTRO_MS = 1000;
+const LETTERS_SEQUENCE_MS = LETTER_INTRO_MS * LETTERS.length;
+/** First paragraph fade (see globals) */
+const PARAGRAPH_FADE_MS = 1000;
 
-type FixedCenters = { x: number; y: number }[];
-
-function centersFromElements(nodes: (HTMLElement | null)[]): FixedCenters | null {
-  const out: FixedCenters = [];
-  for (const el of nodes) {
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    out.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-  }
-  return out.length === 4 ? out : null;
-}
-
-function centersFromMeasureRoot(root: HTMLElement | null): FixedCenters | null {
-  if (!root) return null;
-  const imgs = root.querySelectorAll<HTMLImageElement>('img.mvuy-letters__letter');
-  if (imgs.length !== 4) return null;
-  const out: FixedCenters = [];
-  imgs.forEach((img) => {
-    const r = img.getBoundingClientRect();
-    out.push({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
-  });
-  return out;
-}
+const LOGO_BLUR_IN_MS = '1s';
+const LOGO_BLUR_OUT_MS = '0.2s';
 
 type MvuyLettersProps = {
+  /** After load: blur (px) inversely tied to scroll snap blur on sections */
+  scrollLogoBlurPx?: number;
   onParagraphRevealStart?: () => void;
   onLoadingComplete?: () => void;
 };
 
 export function MvuyLetters({
+  scrollLogoBlurPx = 0,
   onParagraphRevealStart,
   onLoadingComplete,
 }: MvuyLettersProps) {
+  const { loadingComplete } = useHomeLoading();
   const [reduceMotion, setReduceMotion] = useState(false);
-  const [layoutMode, setLayoutMode] = useState<LayoutMode>('large-square');
-  const [staggerActive, setStaggerActive] = useState(false);
-  const [useFixed, setUseFixed] = useState(false);
-  const [fixedCenters, setFixedCenters] = useState<FixedCenters | null>(null);
-
-  const letterRefs = useRef<(HTMLImageElement | null)[]>([]);
-  const measureLineRef = useRef<HTMLDivElement>(null);
+  /** When true, staggered letter intro runs (line layout) */
+  const [lettersIn, setLettersIn] = useState(false);
   const timersRef = useRef<number[]>([]);
-
-  const clearTimers = useCallback(() => {
-    timersRef.current.forEach((id) => clearTimeout(id));
-    timersRef.current = [];
-  }, []);
+  const prevScrollLogoBlurRef = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -75,155 +51,77 @@ export function MvuyLetters({
 
   useEffect(() => {
     if (reduceMotion) {
-      setLayoutMode('line');
-      setStaggerActive(true);
-      setUseFixed(false);
-      setFixedCenters(null);
+      setLettersIn(true);
       onParagraphRevealStart?.();
       onLoadingComplete?.();
       document.documentElement.dataset.homeLoadingComplete = 'true';
       return;
     }
 
-    const schedule = (fn: () => void, ms: number) => {
-      const id = window.setTimeout(fn, ms);
-      timersRef.current.push(id);
-    };
-
-    requestAnimationFrame(() => {
-      setStaggerActive(true);
+    const raf = requestAnimationFrame(() => {
+      setLettersIn(true);
     });
 
-    schedule(() => {
-      setLayoutMode('square');
-    }, STAGGER_END_MS);
-
-    schedule(() => {
-      const squareCenters = centersFromElements(letterRefs.current);
-      const lineCenters = centersFromMeasureRoot(measureLineRef.current);
-      if (!squareCenters || !lineCenters) {
-        setLayoutMode('line');
-        setUseFixed(false);
-        onParagraphRevealStart?.();
-        onLoadingComplete?.();
-        document.documentElement.dataset.homeLoadingComplete = 'true';
-        return;
-      }
-
-      const intermediate: FixedCenters = lineCenters.map((lc, i) => ({
-        x: lc.x,
-        y: squareCenters[i].y,
-      }));
-
+    const t1 = window.setTimeout(() => {
       onParagraphRevealStart?.();
+    }, LETTERS_SEQUENCE_MS);
 
-      setUseFixed(true);
-      setFixedCenters(squareCenters);
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setFixedCenters(intermediate);
-        });
-      });
-    }, LINE_H_MS);
-
-    schedule(() => {
-      const lineCenters = centersFromMeasureRoot(measureLineRef.current);
-      if (lineCenters) setFixedCenters(lineCenters);
-    }, LINE_V_MS);
-
-    schedule(() => {
-      setUseFixed(false);
-      setFixedCenters(null);
-      setLayoutMode('line');
+    const t2 = window.setTimeout(() => {
       onLoadingComplete?.();
       document.documentElement.dataset.homeLoadingComplete = 'true';
-    }, DONE_MS);
+    }, LETTERS_SEQUENCE_MS + PARAGRAPH_FADE_MS);
 
-    return clearTimers;
-  }, [
-    reduceMotion,
-    clearTimers,
-    onParagraphRevealStart,
-    onLoadingComplete,
-  ]);
+    timersRef.current = [t1, t2];
 
-  const setLetterRef = useCallback((i: number, el: HTMLImageElement | null) => {
-    letterRefs.current[i] = el;
-  }, []);
+    return () => {
+      cancelAnimationFrame(raf);
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+    };
+  }, [reduceMotion, onParagraphRevealStart, onLoadingComplete]);
 
-  const fixedTransition = `left 1s ${BEZIER}, top 1s ${BEZIER}`;
+  /** Wrapper carries scroll blur so intro keyframes on <img> never fight inline filter */
+  let letterShellStyle: CSSProperties | undefined;
+  if (loadingComplete && !reduceMotion) {
+    const prev = prevScrollLogoBlurRef.current;
+    const isReBlur =
+      prev !== null ? scrollLogoBlurPx > prev : scrollLogoBlurPx > 0;
+    prevScrollLogoBlurRef.current = scrollLogoBlurPx;
+    letterShellStyle = {
+      filter: `blur(${scrollLogoBlurPx}px)`,
+      transition: `filter ${isReBlur ? LOGO_BLUR_IN_MS : LOGO_BLUR_OUT_MS} ease-out`,
+    };
+  } else {
+    prevScrollLogoBlurRef.current = null;
+  }
 
   return (
-    <>
-      <div ref={measureLineRef} className="mvuy-letters-measure" aria-hidden>
-        <div className="mvuy-letters-fixed mvuy-letters--line">
-          <div className="mvuy-letters__stage">
-            {LETTERS.map((letter) => (
+    <div className="mvuy-letters-fixed" aria-hidden>
+      <div
+        className={[
+          'mvuy-letters__stage-wrap',
+          'mvuy-letters--line',
+          lettersIn ? 'mvuy-letters--intro-active' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <div className="mvuy-letters__stage">
+          {LETTERS.map((letter) => (
+            <div
+              key={letter}
+              className="mvuy-letters__letter-shell"
+              style={letterShellStyle}
+            >
               <img
-                key={`measure-${letter}`}
                 src={`/mvuy-letters/${letter}.svg`}
                 alt=""
                 className="mvuy-letters__letter"
               />
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Fixed letters must NOT sit inside .mvuy-letters-fixed (it uses transform), or position:fixed + viewport coords from getBoundingClientRect() break. */}
-      {useFixed && fixedCenters ? (
-        <div className="mvuy-letters__fixed-layer" aria-hidden>
-          {fixedCenters.map((c, i) => (
-            <img
-              key={`fixed-${LETTERS[i]}`}
-              src={`/mvuy-letters/${LETTERS[i]}.svg`}
-              alt=""
-              className="mvuy-letters__letter mvuy-letters__letter--fixed"
-              style={{
-                position: 'fixed',
-                left: c.x,
-                top: c.y,
-                transform: 'translate(-50%, -50%)',
-                transition: fixedTransition,
-              }}
-            />
+            </div>
           ))}
         </div>
-      ) : (
-        <div className="mvuy-letters-fixed" aria-hidden>
-          <div
-            className={[
-              'mvuy-letters__stage-wrap',
-              staggerActive ? 'mvuy-letters--stagger-active' : '',
-              layoutMode === 'large-square' ? 'mvuy-letters--large-square' : '',
-              layoutMode === 'square' ? 'mvuy-letters--square' : '',
-              layoutMode === 'line' ? 'mvuy-letters--line' : '',
-            ]
-              .filter(Boolean)
-              .join(' ')}
-          >
-            <div className="mvuy-letters__stage">
-              {LETTERS.map((letter, i) => {
-                const corners = ['tl', 'tr', 'bl', 'br'] as const;
-                const cornerClass =
-                  layoutMode === 'large-square' || layoutMode === 'square'
-                    ? `mvuy-letters__letter mvuy-letters__letter--${corners[i]}`
-                    : 'mvuy-letters__letter';
-                return (
-                  <img
-                    key={letter}
-                    ref={(el) => setLetterRef(i, el)}
-                    src={`/mvuy-letters/${letter}.svg`}
-                    alt=""
-                    className={cornerClass}
-                  />
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 }

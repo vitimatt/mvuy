@@ -14,7 +14,15 @@ import type { Block } from '@/types/content';
 
 type HomeSnapSectionsProps = {
   blocks: Block[];
+  onLogoScrollBlurPxChange?: (px: number) => void;
 };
+
+/** Max blur on MVUY when content is snapped sharp (inverse of section scroll blur, max 100). */
+const MAX_LOGO_SCROLL_BLUR_PX = 8;
+/** minBlur above this = scroll transition (logo stays sharp). */
+const LOGO_SNAP_BLUR_EPS = 5;
+/** Stay sharp at least this long after settling before logo blurs again */
+const LOGO_SETTLE_DELAY_MS = 500;
 
 /** Blur radius in px: 0 when section center aligns with viewport center, up to 100px when far. */
 function sectionBlurPx(rect: DOMRect, vh: number): number {
@@ -27,11 +35,17 @@ function sectionBlurPx(rect: DOMRect, vh: number): number {
   return Math.min(100, eased * 100);
 }
 
-export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
+export function HomeSnapSections({
+  blocks,
+  onLogoScrollBlurPxChange,
+}: HomeSnapSectionsProps) {
   const { loadingComplete, paragraphRevealStart } = useHomeLoading();
   const rootRef = useRef<HTMLDivElement>(null);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
   const rafRef = useRef<number | null>(null);
+  const logoSnapReadyRef = useRef(false);
+  const logoSettleTimerRef = useRef<number | null>(null);
+  const logoTargetRef = useRef(0);
   const [blurPx, setBlurPx] = useState<number[]>(() =>
     blocks.length ? blocks.map(() => 0) : [0],
   );
@@ -57,8 +71,20 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
     return () => mq.removeEventListener('change', apply);
   }, []);
 
+  const resetLogoSettle = useCallback(() => {
+    logoSnapReadyRef.current = false;
+    if (logoSettleTimerRef.current != null) {
+      window.clearTimeout(logoSettleTimerRef.current);
+      logoSettleTimerRef.current = null;
+    }
+  }, []);
+
   const updateBlur = useCallback(() => {
-    if (reduceMotion || !loadingComplete) return;
+    if (reduceMotion || !loadingComplete) {
+      resetLogoSettle();
+      onLogoScrollBlurPxChange?.(0);
+      return;
+    }
     const root = rootRef.current;
     if (!root) return;
     const vh = root.clientHeight;
@@ -70,7 +96,38 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
       return sectionBlurPx(el.getBoundingClientRect(), vh);
     });
     setBlurPx(next);
-  }, [blocks, reduceMotion, loadingComplete]);
+    const minBlur = next.length ? Math.min(...next) : 0;
+    const logoPx =
+      MAX_LOGO_SCROLL_BLUR_PX *
+      (1 - Math.min(1, minBlur / 100));
+    logoTargetRef.current = logoPx;
+
+    if (minBlur > LOGO_SNAP_BLUR_EPS) {
+      resetLogoSettle();
+      onLogoScrollBlurPxChange?.(0);
+      return;
+    }
+
+    if (!logoSnapReadyRef.current) {
+      if (logoSettleTimerRef.current == null) {
+        logoSettleTimerRef.current = window.setTimeout(() => {
+          logoSnapReadyRef.current = true;
+          logoSettleTimerRef.current = null;
+          onLogoScrollBlurPxChange?.(logoTargetRef.current);
+        }, LOGO_SETTLE_DELAY_MS);
+      }
+      onLogoScrollBlurPxChange?.(0);
+      return;
+    }
+
+    onLogoScrollBlurPxChange?.(logoPx);
+  }, [
+    blocks,
+    reduceMotion,
+    loadingComplete,
+    onLogoScrollBlurPxChange,
+    resetLogoSettle,
+  ]);
 
   const scheduleUpdate = useCallback(() => {
     if (reduceMotion || !loadingComplete) return;
@@ -83,7 +140,9 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
 
   useEffect(() => {
     if (reduceMotion || !loadingComplete) {
+      resetLogoSettle();
       setBlurPx(blocks.map(() => 0));
+      onLogoScrollBlurPxChange?.(0);
       return;
     }
     updateBlur();
@@ -92,6 +151,7 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
     root.addEventListener('scroll', scheduleUpdate, { passive: true });
     window.addEventListener('resize', scheduleUpdate, { passive: true });
     return () => {
+      resetLogoSettle();
       root.removeEventListener('scroll', scheduleUpdate);
       window.removeEventListener('resize', scheduleUpdate);
       if (rafRef.current != null) {
@@ -99,7 +159,25 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
         rafRef.current = null;
       }
     };
-  }, [blocks, reduceMotion, loadingComplete, scheduleUpdate, updateBlur]);
+  }, [
+    blocks,
+    reduceMotion,
+    loadingComplete,
+    scheduleUpdate,
+    updateBlur,
+    onLogoScrollBlurPxChange,
+    resetLogoSettle,
+  ]);
+
+  /** After load, refs + layout are ready; rAF catches one frame late measurements */
+  useLayoutEffect(() => {
+    if (reduceMotion || !loadingComplete) return;
+    updateBlur();
+    const id = requestAnimationFrame(() => {
+      updateBlur();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [loadingComplete, reduceMotion, updateBlur]);
 
   const list = blocks.length ? blocks : [];
   const firstTextBlockIndex = list.findIndex(
@@ -157,7 +235,13 @@ export function HomeSnapSections({ blocks }: HomeSnapSectionsProps) {
                         width={1600}
                         height={1067}
                         className="home-snap-image"
-                        sizes="(max-width: 36rem) 100vw, 36rem"
+                        sizes="90vw"
+                        style={{
+                          width: 'auto',
+                          height: 'auto',
+                          maxWidth: '100%',
+                          maxHeight: '90vh',
+                        }}
                       />
                     </div>
                   </figure>

@@ -14,6 +14,7 @@ type HomePageClientProps = {
 export function HomePageClient({ blocks }: HomePageClientProps) {
   const [loadingComplete, setLoadingComplete] = useState(false);
   const [paragraphRevealStart, setParagraphRevealStart] = useState(false);
+  const [logoScrollBlurPx, setLogoScrollBlurPx] = useState(0);
 
   const onParagraphRevealStart = useCallback(() => {
     setParagraphRevealStart(true);
@@ -28,10 +29,14 @@ export function HomePageClient({ blocks }: HomePageClientProps) {
       value={{ loadingComplete, paragraphRevealStart }}
     >
       <MvuyLetters
+        scrollLogoBlurPx={logoScrollBlurPx}
         onParagraphRevealStart={onParagraphRevealStart}
         onLoadingComplete={onLoadingComplete}
       />
-      <HomeSnapSections blocks={blocks} />
+      <HomeSnapSections
+        blocks={blocks}
+        onLogoScrollBlurPxChange={setLogoScrollBlurPx}
+      />
     </HomeLoadingContext.Provider>
   );
 }

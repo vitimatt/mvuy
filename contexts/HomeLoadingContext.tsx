@@ -5,7 +5,7 @@ import { createContext, useContext } from 'react';
 export type HomeLoadingContextValue = {
   /** After intro: scroll-driven section blur enabled */
   loadingComplete: boolean;
-  /** Triggers first-paragraph reveal (opacity + unblur) for 2s starting at square→line */
+  /** Triggers first-paragraph fade-in after staggered MVUY letter intros */
   paragraphRevealStart: boolean;
 };
 
