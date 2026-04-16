@@ -18,9 +18,9 @@
 :root {
   --bg: #270000;
   --border: #3a3a3a;
-  /* MVUY + block copy — keep in sync (base was 15px / 0.15px, +10%) */
-  --home-mvuy-font-size: 16.5px;
-  --home-mvuy-letter-spacing: 0.165px;
+  /* MVUY + block copy — keep in sync (15px / 0.15px base +15%) */
+  --home-mvuy-font-size: 17.25px;
+  --home-mvuy-letter-spacing: 0.1725px;
   --home-column-max: 36rem;
 }
 
@@ -257,6 +257,13 @@ main.home {
   gap: 0.75rem;
 }
 
+/* Text column is 36rem; image blocks use full section width (no 36rem cap) */
+.home-snap-section__inner--image {
+  max-width: none;
+  width: 100%;
+  align-self: stretch;
+}
+
 .home-snap-title {
   margin: 0;
   width: 100%;
@@ -297,43 +304,32 @@ main.home {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Break out of text column so the image can use up to 90vw × 90vh */
-.home-snap-figure {
-  margin: 0;
-  padding: 0;
-  width: 90vw;
-  max-width: 90vw;
-  min-width: 0;
-  position: relative;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  box-sizing: border-box;
-}
-
+/* Image-only block: full width of section, up to 85vh tall (mobile: width:100% fixes tiny intrinsic imgs) */
 .home-snap-image-wrap {
   position: relative;
   width: 100%;
-  max-width: 100%;
   min-width: 0;
+  min-height: 85vh;
+  min-height: 85dvh;
+  height: auto;
+  max-height: 85vh;
+  max-height: 85dvh;
   line-height: 0;
   display: flex;
   justify-content: center;
   align-items: center;
+  box-sizing: border-box;
 }
 
-/* Next/Image renders <img> directly (no wrapper span in App Router) */
 .home-snap-image-wrap .home-snap-image {
   display: block;
-  width: auto !important;
+  width: 100% !important;
   height: auto !important;
   max-width: 100%;
-  max-height: 90vh;
+  max-height: min(85vh, 85dvh);
   margin: 0 auto;
   object-fit: contain;
+  object-position: center;
   box-sizing: border-box;
 }
 

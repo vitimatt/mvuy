@@ -205,7 +205,6 @@ export function HomeSnapSections({
         </section>
       ) : (
         list.map((block, sectionIndex) => {
-          const title = block.title?.trim();
           const imageUrl = block.image?.asset?.url;
           const scrollBlur =
             !loadingComplete || reduceMotion ? 0 : blurPx[sectionIndex] ?? 0;
@@ -219,36 +218,32 @@ export function HomeSnapSections({
               className="home-snap-section"
             >
               <div
-                className="home-snap-section__inner"
+                className={[
+                  'home-snap-section__inner',
+                  imageUrl ? 'home-snap-section__inner--image' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
                   filter: reduceMotion ? 'none' : `blur(${scrollBlur}px)`,
                   transition: reduceMotion ? 'none' : 'filter 0.2s ease-out',
                 }}
               >
                 {imageUrl ? (
-                  <figure className="home-snap-figure">
-                    {title ? <p className="home-snap-title">{title}</p> : null}
-                    <div className="home-snap-image-wrap">
-                      <Image
-                        src={imageUrl}
-                        alt={block.image?.alt?.trim() ?? ''}
-                        width={1600}
-                        height={1067}
-                        className="home-snap-image"
-                        sizes="90vw"
-                        style={{
-                          width: 'auto',
-                          height: 'auto',
-                          maxWidth: '100%',
-                          maxHeight: '90vh',
-                        }}
-                      />
-                    </div>
-                  </figure>
+                  <div className="home-snap-image-wrap">
+                    <Image
+                      src={imageUrl}
+                      alt={block.image?.alt?.trim() ?? ''}
+                      width={1600}
+                      height={1067}
+                      className="home-snap-image"
+                      sizes="100vw"
+                    />
+                  </div>
                 ) : (
                   <>
-                    {title ? (
-                      <h2 className="home-snap-title">{title}</h2>
+                    {block.title?.trim() ? (
+                      <h2 className="home-snap-title">{block.title?.trim()}</h2>
                     ) : null}
                     {block.text
                       ?.split('\n')
