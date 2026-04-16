@@ -231,6 +231,18 @@ main.home {
   -webkit-overflow-scrolling: touch;
 }
 
+/* Avoid one frame of the wrong slide at scrollTop 0 before JS snaps to the first real section */
+.home-snap-root:not(.home-snap-root--snap-ready) {
+  visibility: hidden;
+}
+
+/* MVUY intro: block scroll until loadingComplete (see HomeLoadingContext) */
+.home-snap-root.home-snap-root--load-locked {
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
 .home-snap-section {
   min-height: 100%;
   min-height: 100vh;
