@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import './globals.css';
+import './layout.css';
 
 export const metadata: Metadata = {
   title: 'MVUY',
@@ -17,7 +17,7 @@ export default function RootLayout({
       <head>
         <link
           rel="preload"
-          href="/fonts/ttcontrast.woff2"
+          href="/fonts/DiplomatSTTrial-Regular.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

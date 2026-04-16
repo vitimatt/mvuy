@@ -1,3 +1,4 @@
+import { orderableDocumentListDeskItem } from '@sanity/orderable-document-list';
 import { visionTool } from '@sanity/vision';
 import { defineConfig } from 'sanity';
 import { structureTool } from 'sanity/structure';
@@ -16,7 +17,7 @@ export default defineConfig({
   },
   plugins: [
     structureTool({
-      structure: (S) =>
+      structure: (S, context) =>
         S.list()
           .title('Content')
           .items([
@@ -29,8 +30,16 @@ export default defineConfig({
                   .documentId('siteSettings'),
               ),
             S.divider(),
+            orderableDocumentListDeskItem({
+              type: 'contentBlock',
+              title: 'Blocks',
+              S,
+              context,
+            }),
             ...S.documentTypeListItems().filter(
-              (item) => item.getId() !== 'siteSettings',
+              (item) =>
+                item.getId() !== 'siteSettings' &&
+                item.getId() !== 'contentBlock',
             ),
           ]),
     }),

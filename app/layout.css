@@ -1,0 +1,11 @@
+/* Minimal reset for all routes. Site typography lives in globals.css (site layout only). */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+}
