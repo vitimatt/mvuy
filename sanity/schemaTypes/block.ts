@@ -31,6 +31,18 @@ export const contentBlockType = defineType({
           title: 'Alternative text',
           description: 'Describe the image for accessibility',
         }),
+        defineField({
+          name: 'caption',
+          type: 'string',
+          title: 'Caption',
+          description: 'Optional caption below the image',
+        }),
+        defineField({
+          name: 'linkUrl',
+          type: 'url',
+          title: 'Link',
+          description: 'Optional URL; shown as READ MORE on the right when set',
+        }),
       ],
     }),
     defineField({

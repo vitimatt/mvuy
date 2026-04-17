@@ -16,8 +16,8 @@ const LETTERS = ['M', 'V', 'U', 'Y'] as const;
 /** Per-letter intro (must match CSS animation duration) */
 const LETTER_INTRO_MS = 1000;
 const LETTERS_SEQUENCE_MS = LETTER_INTRO_MS * LETTERS.length;
-/** First paragraph fade (see globals) */
-const PARAGRAPH_FADE_MS = 1000;
+/** First paragraph fade (see globals `.home-snap-paragraph--first-reveal`) */
+const PARAGRAPH_FADE_MS = 700;
 
 const LOGO_BLUR_IN_MS = '1s';
 const LOGO_BLUR_OUT_MS = '0.2s';

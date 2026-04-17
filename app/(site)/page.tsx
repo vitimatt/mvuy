@@ -10,7 +10,9 @@ const BLOCKS_QUERY = `*[_type == "contentBlock"] | order(orderRank) {
     asset->{
       url
     },
-    alt
+    alt,
+    caption,
+    linkUrl
   }
 }`;
 

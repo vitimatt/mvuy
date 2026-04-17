@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import type { CSSProperties } from 'react';
 import {
   useCallback,
   useEffect,
@@ -30,6 +31,15 @@ const MAX_LOGO_SCROLL_BLUR_PX = 8;
 const LOGO_SNAP_BLUR_EPS = 5;
 /** Stay sharp at least this long after settling before logo blurs again */
 const LOGO_SETTLE_DELAY_MS = 500;
+
+/** Viewports this wide use scroll-settled blur + transitions instead of continuous rAF (mobile). */
+const MOBILE_SCROLL_BLUR_MQ = '(max-width: 768px)';
+/** After last scroll/touch activity, wait this long then re-apply scroll-derived logo blur (mobile). */
+const MOBILE_LOGO_REBLUR_DELAY_MS = 1300;
+/** Cap section blur on mobile: smaller halo = less clipping inside scrollport / WebKit. */
+const MOBILE_BLUR_MAX_PX = 44;
+/** Ignore scroll-driven blur/logo updates briefly after an infinite-loop scroll jump (late scroll events). */
+const MOBILE_LOOP_JUMP_SCROLL_IGNORE_MS = 120;
 
 /** Placeholder when there are no CMS blocks (no loop). */
 const EMPTY_SECTION_COUNT = 1;
@@ -103,6 +113,18 @@ function blurArraysEqual(a: number[], b: number[]): boolean {
   return true;
 }
 
+function imageLinkAttrs(href: string): { target?: string; rel?: string } {
+  const t = href.trim();
+  if (
+    /^https?:\/\//i.test(t) ||
+    t.startsWith('mailto:') ||
+    t.startsWith('tel:')
+  ) {
+    return { target: '_blank', rel: 'noopener noreferrer' };
+  }
+  return {};
+}
+
 export function HomeSnapSections({
   blocks,
   onLogoScrollBlurPxChange,
@@ -117,6 +139,7 @@ export function HomeSnapSections({
   const lastBlurRoundedRef = useRef<number[]>([]);
   const lastLogoBlurOutRef = useRef<number | null>(null);
   const isJumpingRef = useRef(false);
+  const loopJumpIgnoreScrollUntilRef = useRef(0);
 
   const list = useMemo(
     () => (blocks.length ? blocks : []),
@@ -142,18 +165,53 @@ export function HomeSnapSections({
     } else {
       setBlurPx(Array(getLoopSectionCount(list.length)).fill(0));
     }
+    setFirstParagraphVisible(false);
   }, [list]);
 
-  useEffect(() => {
+  /**
+   * First-paragraph fade must not run while `.home-snap-root` is visibility:hidden (snap-ready).
+   * Otherwise the browser completes the transition off-screen and the text pops in fully sharp.
+   */
+  useLayoutEffect(() => {
+    if (reduceMotion) {
+      if (paragraphRevealStart) setFirstParagraphVisible(true);
+      return;
+    }
     if (!paragraphRevealStart) return;
+    if (!snapReady) return;
+    setFirstParagraphVisible(false);
     requestAnimationFrame(() => {
-      setFirstParagraphVisible(true);
+      requestAnimationFrame(() => {
+        setFirstParagraphVisible(true);
+      });
     });
-  }, [paragraphRevealStart]);
+  }, [paragraphRevealStart, snapReady, reduceMotion]);
 
   useLayoutEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
     const apply = () => setReduceMotion(mq.matches);
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+
+  const [isMobileScrollUi, setIsMobileScrollUi] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia(MOBILE_SCROLL_BLUR_MQ).matches,
+  );
+  const isMobileScrollUiRef = useRef(
+    typeof window !== 'undefined' &&
+      window.matchMedia(MOBILE_SCROLL_BLUR_MQ).matches,
+  );
+
+  useLayoutEffect(() => {
+    const mq = window.matchMedia(MOBILE_SCROLL_BLUR_MQ);
+    const apply = () => {
+      const m = mq.matches;
+      isMobileScrollUiRef.current = m;
+      setIsMobileScrollUi(m);
+    };
     apply();
     mq.addEventListener('change', apply);
     return () => mq.removeEventListener('change', apply);
@@ -189,7 +247,9 @@ export function HomeSnapSections({
         next.push(0);
         continue;
       }
-      next.push(Math.round(sectionBlurPx(el.getBoundingClientRect(), vh)));
+      const raw = Math.round(sectionBlurPx(el.getBoundingClientRect(), vh));
+      const cap = isMobileScrollUiRef.current ? MOBILE_BLUR_MAX_PX : 100;
+      next.push(Math.min(cap, raw));
     }
     if (!blurArraysEqual(next, lastBlurRoundedRef.current)) {
       lastBlurRoundedRef.current = next;
@@ -213,7 +273,7 @@ export function HomeSnapSections({
       return;
     }
 
-    if (!logoSnapReadyRef.current) {
+    if (!logoSnapReadyRef.current && !isMobileScrollUiRef.current) {
       if (logoSettleTimerRef.current == null) {
         logoSettleTimerRef.current = window.setTimeout(() => {
           logoSnapReadyRef.current = true;
@@ -223,6 +283,10 @@ export function HomeSnapSections({
       }
       emitLogo(0);
       return;
+    }
+
+    if (isMobileScrollUiRef.current) {
+      logoSnapReadyRef.current = true;
     }
 
     emitLogo(logoPx);
@@ -235,6 +299,36 @@ export function HomeSnapSections({
   ]);
 
   updateBlurRef.current = updateBlur;
+
+  /**
+   * After a loop jump, scroll position snaps without user motion but getBoundingClientRect changes.
+   * On mobile, syncing blur would run the CSS filter transition a second time; we sync once with
+   * transitions disabled (.home-snap-root--loop-jump-blur-sync), then ignore brief late scroll events.
+   */
+  const finishLoopJumpBlur = useCallback(() => {
+    const root = rootRef.current;
+    if (!root) {
+      isJumpingRef.current = false;
+      return;
+    }
+    if (isMobileScrollUiRef.current) {
+      root.classList.add('home-snap-root--loop-jump-blur-sync');
+      requestAnimationFrame(() => {
+        updateBlurRef.current();
+        requestAnimationFrame(() => {
+          root.classList.remove('home-snap-root--loop-jump-blur-sync');
+          loopJumpIgnoreScrollUntilRef.current =
+            performance.now() + MOBILE_LOOP_JUMP_SCROLL_IGNORE_MS;
+          isJumpingRef.current = false;
+        });
+      });
+    } else {
+      requestAnimationFrame(() => {
+        isJumpingRef.current = false;
+        updateBlurRef.current();
+      });
+    }
+  }, []);
 
   const handleLoopJump = useCallback(() => {
     const root = rootRef.current;
@@ -254,21 +348,15 @@ export function HomeSnapSections({
     if (max > 0 && st >= max - edgePx) {
       isJumpingRef.current = true;
       root.scrollTop = sFirst.offsetTop;
-      requestAnimationFrame(() => {
-        isJumpingRef.current = false;
-        updateBlurRef.current();
-      });
+      finishLoopJumpBlur();
       return;
     }
     if (st >= 0 && st <= edgePx) {
       isJumpingRef.current = true;
       root.scrollTop = sLast.offsetTop;
-      requestAnimationFrame(() => {
-        isJumpingRef.current = false;
-        updateBlurRef.current();
-      });
+      finishLoopJumpBlur();
     }
-  }, [list.length]);
+  }, [list.length, finishLoopJumpBlur]);
 
   /** Snap scroll to first real section (not edge clones). flushSync + double rAF avoids a visible flash. */
   useLayoutEffect(() => {
@@ -297,8 +385,8 @@ export function HomeSnapSections({
   }, [blocksKey, list.length, orderedSections.length]);
 
   /**
-   * Scroll-linked blur: mobile browsers often omit scroll events during touch momentum,
-   * so we drive updates from a rAF loop while the tab is visible (paused when hidden).
+   * Desktop: continuous rAF blur (smooth while scrolling).
+   * Mobile: skip rAF — scroll position + getBoundingClientRect are unreliable; see mobile effect below.
    */
   useEffect(() => {
     if (reduceMotion || !loadingComplete) {
@@ -307,6 +395,9 @@ export function HomeSnapSections({
       lastLogoBlurOutRef.current = null;
       setBlurPx(list.length === 0 ? [0] : Array(loopLen).fill(0));
       onLogoScrollBlurPxChange?.(0);
+      return;
+    }
+    if (isMobileScrollUi) {
       return;
     }
     updateBlur();
@@ -357,9 +448,98 @@ export function HomeSnapSections({
     loopLen,
     reduceMotion,
     loadingComplete,
+    isMobileScrollUi,
     updateBlur,
     onLogoScrollBlurPxChange,
     resetLogoSettle,
+  ]);
+
+  /**
+   * Mobile: rAF-throttled section blur on scroll (starts un-blur right away); logo sharp on scroll/touch,
+   * re-applies scroll-derived logo blur MOBILE_LOGO_REBLUR_DELAY_MS after last scroll event.
+   */
+  useEffect(() => {
+    if (!isMobileScrollUi || reduceMotion || !loadingComplete) {
+      return;
+    }
+    const root = rootRef.current;
+    if (!root) return;
+
+    let scrollBlurRaf = 0;
+    let scrollBlurPending = false;
+    let reblurTimer: number | null = null;
+
+    const clearReblurTimer = () => {
+      if (reblurTimer != null) window.clearTimeout(reblurTimer);
+      reblurTimer = null;
+    };
+
+    const scheduleSectionBlurFromScroll = () => {
+      if (scrollBlurPending) return;
+      scrollBlurPending = true;
+      scrollBlurRaf = requestAnimationFrame(() => {
+        scrollBlurPending = false;
+        if (isJumpingRef.current) return;
+        if (performance.now() < loopJumpIgnoreScrollUntilRef.current) return;
+        updateBlur();
+      });
+    };
+
+    /** Logo sharp immediately; re-apply scroll-derived logo blur 1s after last scroll/touch. */
+    const onScrollActivity = () => {
+      if (lastLogoBlurOutRef.current !== 0) {
+        lastLogoBlurOutRef.current = 0;
+        onLogoScrollBlurPxChange?.(0);
+      }
+      clearReblurTimer();
+      reblurTimer = window.setTimeout(() => {
+        reblurTimer = null;
+        if (isJumpingRef.current) return;
+        if (performance.now() < loopJumpIgnoreScrollUntilRef.current) return;
+        updateBlur();
+      }, MOBILE_LOGO_REBLUR_DELAY_MS);
+    };
+
+    const onScroll = () => {
+      if (isJumpingRef.current) return;
+      if (performance.now() < loopJumpIgnoreScrollUntilRef.current) return;
+      scheduleSectionBlurFromScroll();
+      onScrollActivity();
+    };
+
+    const onTouchStart = () => {
+      if (isJumpingRef.current) return;
+      if (performance.now() < loopJumpIgnoreScrollUntilRef.current) return;
+      onScrollActivity();
+      scheduleSectionBlurFromScroll();
+    };
+
+    const run = () => {
+      if (isJumpingRef.current) return;
+      if (performance.now() < loopJumpIgnoreScrollUntilRef.current) return;
+      updateBlur();
+    };
+
+    run();
+    root.addEventListener('scroll', onScroll, { passive: true });
+    root.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('resize', run, { passive: true });
+
+    return () => {
+      cancelAnimationFrame(scrollBlurRaf);
+      clearReblurTimer();
+      root.removeEventListener('scroll', onScroll);
+      root.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('resize', run);
+    };
+  }, [
+    isMobileScrollUi,
+    reduceMotion,
+    loadingComplete,
+    updateBlur,
+    onLogoScrollBlurPxChange,
+    loopLen,
+    list.length,
   ]);
 
   /** Infinite loop: scroll events are sparse on mobile; debounce + scrollend when available. */
@@ -420,35 +600,82 @@ export function HomeSnapSections({
     meta: OrderedSection,
   ) => {
     const imageUrl = block.image?.asset?.url;
+    const imageCaption = block.image?.caption?.trim() ?? '';
+    const imageLinkUrl = block.image?.linkUrl?.trim() ?? '';
+    const showImageCaptionRow = Boolean(imageCaption || imageLinkUrl);
     const scrollBlur =
       !loadingComplete || reduceMotion ? 0 : blurPx[sectionIndex] ?? 0;
     const isFirstTextParagraph =
       meta.kind === 'real' && meta.realIndex === firstTextBlockIndex;
+    const mobileSmoothBlur =
+      loadingComplete && !reduceMotion && isMobileScrollUi;
+
+    const blurStyle: CSSProperties = {
+      filter: reduceMotion ? 'none' : `blur(${scrollBlur}px)`,
+      transition: mobileSmoothBlur ? undefined : 'none',
+    };
 
     return (
       <div
         className={[
           'home-snap-section__inner',
           imageUrl ? 'home-snap-section__inner--image' : '',
+          !imageUrl && mobileSmoothBlur ? 'home-snap-section__inner--blur-smooth' : '',
         ]
           .filter(Boolean)
           .join(' ')}
-        style={{
-          filter: reduceMotion ? 'none' : `blur(${scrollBlur}px)`,
-          transition: 'none',
-        }}
+        style={
+          imageUrl
+            ? undefined
+            : {
+                filter: reduceMotion ? 'none' : `blur(${scrollBlur}px)`,
+                transition: mobileSmoothBlur ? undefined : 'none',
+              }
+        }
       >
         {imageUrl ? (
-          <div className="home-snap-image-wrap">
-            <Image
-              src={imageUrl}
-              alt={block.image?.alt?.trim() ?? ''}
-              width={1600}
-              height={1067}
-              className="home-snap-image"
-              sizes="100vw"
-            />
-          </div>
+          <figure className="home-snap-image-figure">
+            <div
+              className={[
+                'home-snap-image-blur-wrap',
+                mobileSmoothBlur ? 'home-snap-section__inner--blur-smooth' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
+              style={blurStyle}
+            >
+              <div className="home-snap-image-slide">
+                <div className="home-snap-image-wrap">
+                  <Image
+                    src={imageUrl}
+                    alt={block.image?.alt?.trim() ?? ''}
+                    width={1600}
+                    height={1067}
+                    className="home-snap-image"
+                    sizes="100vw"
+                  />
+                </div>
+              </div>
+              {showImageCaptionRow ? (
+                <figcaption className="home-snap-image-caption-layer">
+                  <div className="home-snap-image-caption-row">
+                    <span className="home-snap-image-caption-text">
+                      {imageCaption}
+                    </span>
+                    {imageLinkUrl ? (
+                      <a
+                        href={imageLinkUrl}
+                        className="home-snap-image-read-more"
+                        {...imageLinkAttrs(imageLinkUrl)}
+                      >
+                        READ MORE
+                      </a>
+                    ) : null}
+                  </div>
+                </figcaption>
+              ) : null}
+            </div>
+          </figure>
         ) : (
           <>
             {block.title?.trim() ? (
@@ -472,8 +699,23 @@ export function HomeSnapSections({
                         .filter(Boolean)
                         .join(' ')
                     : 'home-snap-paragraph';
+                /* Before MVUY cue: opacity 0 only (no visibility:hidden — it breaks transitions) */
+                const firstParaHiddenUntilCue =
+                  isFirstParagraph &&
+                  !loadingComplete &&
+                  !paragraphRevealStart;
                 return (
-                  <p key={lineIndex} className={paraClass}>
+                  <p
+                    key={lineIndex}
+                    className={paraClass}
+                    style={
+                      firstParaHiddenUntilCue
+                        ? {
+                            opacity: 0,
+                          }
+                        : undefined
+                    }
+                  >
                     {line}
                   </p>
                 );
@@ -492,6 +734,9 @@ export function HomeSnapSections({
     .filter(Boolean)
     .join(' ');
 
+  const emptyMobileSmooth =
+    loadingComplete && !reduceMotion && isMobileScrollUi;
+
   return (
     <div
       ref={rootRef}
@@ -507,10 +752,15 @@ export function HomeSnapSections({
           className="home-snap-section"
         >
           <div
-            className="home-snap-section__inner"
+            className={[
+              'home-snap-section__inner',
+              emptyMobileSmooth ? 'home-snap-section__inner--blur-smooth' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
             style={{
               filter: reduceMotion ? 'none' : `blur(${blurPx[0] ?? 0}px)`,
-              transition: 'none',
+              transition: emptyMobileSmooth ? undefined : 'none',
             }}
           >
             <p className="home-snap-paragraph">No content yet.</p>

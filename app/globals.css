@@ -207,18 +207,24 @@ main.home {
   }
 }
 
-/* First paragraph: fade + unblur in sync with MVUY intro (1s) */
+/* First paragraph: fade + unblur in sync with MVUY intro */
 .home-snap-paragraph--first-reveal {
   opacity: 0;
   filter: blur(15px);
   transition:
-    opacity 1s ease-out,
-    filter 1s ease-out;
+    opacity 0.7s ease-out,
+    filter 0.7s ease-out;
 }
 
 .home-snap-paragraph--first-reveal.home-snap-paragraph--first-reveal-visible {
   opacity: 1;
   filter: blur(0);
+}
+
+/* After intro: keep full opacity without depending on parent filter context */
+.home-snap-paragraph--first-reveal-done {
+  opacity: 1;
+  filter: none;
 }
 
 .home-snap-root {
@@ -229,6 +235,66 @@ main.home {
   overflow-y: auto;
   scroll-snap-type: y mandatory;
   -webkit-overflow-scrolling: touch;
+  /* Prefer vertical pan so touch drags scroll instead of getting stuck on text */
+  touch-action: pan-y;
+}
+
+/*
+ * Mobile scroll blur: JS caps blur radius; CSS transitions + layer hints reduce WebKit
+ * filter clipping / odd compositing inside the scrollport.
+ */
+@media (max-width: 768px) {
+  /*
+   * Nested filter on <p> inside blurred section fails on WebKit; fade first block with opacity only.
+   */
+  .home-snap-paragraph--first-reveal {
+    filter: none !important;
+    opacity: 0;
+  }
+
+  .home-snap-paragraph--first-reveal.home-snap-paragraph--first-reveal-visible {
+    opacity: 1;
+  }
+
+  .home-snap-section {
+    overflow: visible;
+  }
+
+  .home-snap-title {
+    touch-action: pan-y;
+  }
+
+  /* Let vertical scroll pass through text hit targets (iOS often steals pan on <p>) */
+  .home-snap-paragraph {
+    pointer-events: none;
+    touch-action: pan-y;
+  }
+
+  .home-snap-section__inner.home-snap-section__inner--blur-smooth,
+  .home-snap-image-blur-wrap.home-snap-section__inner--blur-smooth {
+    transition: filter 0.45s ease-out;
+    transform: translateZ(0);
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+    isolation: isolate;
+  }
+
+  /*
+   * Infinite loop: programmatic scrollTop correction — sync blur without a second filter transition.
+   */
+  .home-snap-root--loop-jump-blur-sync
+    .home-snap-section__inner.home-snap-section__inner--blur-smooth,
+  .home-snap-root--loop-jump-blur-sync
+    .home-snap-image-blur-wrap.home-snap-section__inner--blur-smooth {
+    transition: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .home-snap-section__inner.home-snap-section__inner--blur-smooth,
+    .home-snap-image-blur-wrap.home-snap-section__inner--blur-smooth {
+      transition: none !important;
+    }
+  }
 }
 
 /* Avoid one frame of the wrong slide at scrollTop 0 before JS snaps to the first real section */
@@ -274,6 +340,11 @@ main.home {
   max-width: none;
   width: 100%;
   align-self: stretch;
+  /* Fill slide height so image + caption can sit vertically centered in the viewport */
+  min-height: calc(100dvh - 2 * clamp(1rem, 4vw, 2rem));
+  min-height: calc(100svh - 2 * clamp(1rem, 4vw, 2rem));
+  box-sizing: border-box;
+  justify-content: center;
 }
 
 .home-snap-title {
@@ -316,16 +387,159 @@ main.home {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Image-only block: full width of section, up to 85vh tall (mobile: width:100% fixes tiny intrinsic imgs) */
+/* Image: one blur wrapper (inline filter) for image + caption — same scroll blur as text blocks */
+.home-snap-image-figure {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.home-snap-image-blur-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+}
+
+.home-snap-image-slide {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
+}
+
+/* Vertically centered on the slide, above the blurred image */
+.home-snap-image-caption-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 100;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.home-snap-image-caption-layer .home-snap-image-caption-row {
+  pointer-events: auto;
+}
+
+.home-snap-image-caption-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.home-snap-image-caption-text,
+.home-snap-image-read-more {
+  color: #fff;
+  leading-trim: both;
+  text-edge: cap;
+  font-family: DiplomatSTTrial, system-ui, sans-serif;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: 130%;
+  letter-spacing: 0.1px;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-font-smoothing: antialiased;
+}
+
+.home-snap-image-caption-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: start;
+  text-align-last: start;
+  align-self: center;
+}
+
+/* Same typography as caption; pointer + hover dim; no underline */
+.home-snap-image-read-more,
+.home-snap-image-read-more:visited,
+.home-snap-image-read-more:active {
+  flex-shrink: 0;
+  align-self: center;
+  white-space: nowrap;
+  text-decoration: none;
+  color: #fff;
+  opacity: 1;
+  cursor: pointer;
+}
+
+.home-snap-image-read-more:hover {
+  opacity: 0.3;
+}
+
+/* Mobile: caption + READ MORE stacked, centered, in flow below the slide (image keeps centered-in-slide layout) */
+@media (max-width: 768px) {
+  .home-snap-image-caption-layer {
+    position: static;
+    left: auto;
+    right: auto;
+    top: auto;
+    transform: none;
+    z-index: auto;
+    pointer-events: auto;
+    margin-top: 0.75rem;
+    width: 100%;
+  }
+
+  .home-snap-image-caption-row {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.15rem;
+  }
+
+  .home-snap-image-caption-text {
+    flex: 0 1 auto;
+    width: 100%;
+    max-width: 100%;
+    text-align: center;
+    text-align-last: center;
+  }
+
+  .home-snap-image-read-more {
+    align-self: center;
+  }
+}
+
+/* Image block: cap height so image + caption can fit and stay vertically centered in the slide */
 .home-snap-image-wrap {
   position: relative;
   width: 100%;
   min-width: 0;
-  min-height: 85vh;
-  min-height: 85dvh;
+  min-height: 0;
+  flex: 0 1 auto;
   height: auto;
-  max-height: 85vh;
-  max-height: 85dvh;
+  max-height: min(85vh, 85dvh);
   line-height: 0;
   display: flex;
   justify-content: center;
